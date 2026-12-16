@@ -89,7 +89,7 @@ There are two ways to give it a save endpoint:
 | Method | Who it suits |
 |---|---|
 | `?save=` query parameter | Any static host, no code changes |
-| Run on `localhost` | Where `save_server.py` is listening on `:8791` |
+| Run on `localhost` | Where `save_server.py` listens (default `:8791` — verify) |
 
 The hard-coded LAN address has been removed on purpose: a downloaded copy must never
 POST to somebody else's machine.
@@ -116,8 +116,21 @@ curl -s http://127.0.0.1:8791/health
 Then point the page at it:
 
 ```
-https://your-host/sketch/index.html?save=http://your-host:8791/save
+https://your-host/sketch/index.html?save=http://your-host:<PORT>/save
 ```
+
+Replace `<PORT>` with whatever your server actually listens on — **do not assume
+8791**. Check it first:
+
+```bash
+ss -ltnp | grep save_server          # or: pgrep -af save_server.py
+curl -s http://127.0.0.1:<PORT>/health
+```
+
+Port 8791 is only the default. On a busy host it is often already taken by
+something unrelated, and `?save=` pointing at the wrong port produces silent
+404s: the page posts, the server never sees it, and the sketch is lost with no
+error in the UI.
 
 ### What the server exposes
 
@@ -151,8 +164,10 @@ attempts are rejected with 400 or 404.
 
 ### What an agent must change to deploy
 
-1. **Port** — `PORT = 8791` at the top of `save_server.py`. Change it if 8791 is taken,
-   and update the `?save=` URL to match.
+1. **Port — check before anything else.** `PORT = 8791` at the top of `save_server.py`.
+   Run `ss -ltnp | grep :8791` first: if something else already holds it, the server
+   fails to start or the page posts into the void. Pick a free port, change `PORT`,
+   and put that same number in the `?save=` URL. The two must match exactly.
 2. **Bind address** — currently `0.0.0.0`. Set `127.0.0.1` if a reverse proxy fronts it,
    and let the proxy handle TLS.
 3. **Output location** — `inbox/` is created next to `save_server.py`. Edit `INBOX` if
@@ -160,6 +175,72 @@ attempts are rejected with 400 or 404.
 4. **`?save=` URL** — must match the real host, port and path, or saves silently fall
    back to downloads.
 5. **Firewall** — open the port only if the browser reaches the server directly.
+6. **Served path — confirm it matches the nginx location, not the html root.**
+   `ls /var/www/html/ | grep sketch` proves nothing: a `location /Kluebot/` subtree
+   serves from `/var/www/html/Kluebot/...`, so a root listing misses the whole thing.
+   Verify the URL actually replies instead:
+
+   ```bash
+   curl -sk -o /dev/null -w '%{http_code}\n' \
+     https://<host>/Kluebot/sketch/index.html        # expect 200
+   ```
+
+   Do this **before** writing a proxy for a page that might not be there, and again
+   after — a 200 here is the only proof the deployment exists.
+
+### Serving the page over HTTPS
+
+This is the most common way to get stuck. If the page is served over `https://` and the
+save server is plain `http://`, the browser blocks the POST as mixed content — and the
+failure is easy to misread as "saves don't work".
+
+**Do not solve this by adding TLS to `save_server.py`.** Let nginx terminate TLS and
+forward to a loopback-bound server, so the page posts same-origin and there is no
+mixed content and no CORS involved at all.
+
+1. Bind the save server to loopback and pick a free port:
+
+   ```python
+   PORT = 8792                      # anything not already taken
+   srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+   ```
+
+2. Put **all three** routes in the proxy — not just `/save`. A saved sketch that
+   cannot be listed or reopened is a half-working setup:
+
+   ```nginx
+   # inside the ACTIVE `listen 443 ssl` server block
+   location /save   { proxy_pass http://127.0.0.1:8792/save;   }
+   location /list   { proxy_pass http://127.0.0.1:8792/list;   }
+   location /file/  { proxy_pass http://127.0.0.1:8792/file/;  }
+   ```
+
+   **Placement matters.** Many configs contain a commented-out duplicate of an existing
+   `location` block further down. Adding your routes next to the commented one puts them
+   in a dead block that looks live. Put them inside the served `listen 443 ssl` block,
+   above any commented duplicates.
+
+3. Test before reloading — a bad edit takes the whole site down:
+
+   ```bash
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+4. The page URL then needs **no `?save=` at all**:
+
+   ```
+   https://your-host/Kluebot/sketch/index.html
+   ```
+
+   The page posts to `/save` on its own origin. Confirm the round trip, do not assume it:
+
+   ```bash
+   curl -sk -o /dev/null -w '%{http_code}\n' https://your-host/Kluebot/sketch/index.html   # 200
+   curl -s  -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8792/health                   # 200
+   ```
+
+**Why not bind `0.0.0.0` behind a proxy:** the proxy would forward correctly while the
+port stayed open to the whole LAN. Bind to `127.0.0.1` so the proxy is the only way in.
 
 ### Security
 
