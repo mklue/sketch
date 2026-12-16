@@ -233,13 +233,29 @@ mixed content and no CORS involved at all.
    in a dead block that looks live. Put them inside the served `listen 443 ssl` block,
    above any commented duplicates.
 
-3. Test before reloading — a bad edit takes the whole site down:
+3. **Raise the request body limit.** nginx defaults to **1 MB**; a sketch is a base64
+   PNG plus stroke JSON, and a photo background alone runs to several megabytes. Without
+   this, the first real save through the proxy returns **413 Request Entity Too Large** —
+   and the page will report it as a failed save. `save_server.py` already caps bodies at
+   64 MB, so match it:
+
+   ```nginx
+   client_max_body_size 64m;    # inside the same listen 443 ssl block
+   ```
+
+   Measure before assuming — a 4 MB sketch on disk is normal:
+
+   ```bash
+   ls -lS inbox/*.png | head -3
+   ```
+
+4. Test before reloading — a bad edit takes the whole site down:
 
    ```bash
    sudo nginx -t && sudo systemctl reload nginx
    ```
 
-4. The page URL then needs **no `?save=` at all**:
+5. The page URL then needs **no `?save=` at all**:
 
    ```
    https://your-host/Kluebot/sketch/index.html
