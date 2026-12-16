@@ -1087,9 +1087,18 @@ $('save').onclick = async ()=>{
     st.textContent = 'Saved → ' + j.png + (bgImg ? ' (image included)' : '');
     dirty = false;
   }catch(err){
-    // no server (file:// or static-only): fall back to downloads
-    st.className = 'status';
-    st.textContent = 'Saved locally — downloaded ' + (bgImg ? 'PNG (with image) + JSON' : 'PNG + JSON');
+    // The upload failed. Say so plainly and name the reason - do NOT report
+    // "saved locally" as if that were the plan. A 500, a wrong path, a dropped
+    // connection and "no server configured" are different events and the user
+    // has to be able to tell them apart. The download below is a backup copy,
+    // not a success.
+    st.className = 'status err';
+    if(err && err.message === 'no-save-server'){
+      st.textContent = 'No save server configured — downloaded a local copy';
+    }else{
+      st.textContent = 'Server save failed (' + (err && err.message ? err.message : 'unknown') +
+                       ') — downloaded a local copy as backup';
+    }
     const a = document.createElement('a');
     a.href = pngClean;
     a.download = 'sketch-' + stamp + '.png';
