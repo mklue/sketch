@@ -319,7 +319,8 @@ const SAVE_DIR = 'inbox';
 // Only POST when explicitly asked to (?save=...) or when running on localhost,
 // where save_server.py would be listening. No hard-coded LAN address: a
 // downloaded copy must never phone home to someone else's machine.
-const SAVE_URL = (new URLSearchParams(location.search).get('save'))
+const _saveParam = (new URLSearchParams(location.search).get('save') || '').trim();
+const SAVE_URL = _saveParam
   || ((location.hostname === 'localhost' || location.hostname === '127.0.0.1')
         ? 'http://127.0.0.1:8791/save'
         : null);
@@ -330,7 +331,7 @@ function updateSaveMode(){
   if(!el) return;
   if(hasSaveServer()){
     let host = 'the server';
-    try{ host = new URL(SAVE_URL).host; }catch(_){}
+    try{ host = new URL(SAVE_URL, location.href).host; }catch(_){}
     el.textContent = 'Saves upload to ' + host;
     el.style.color = 'var(--accent2)';
   }else{
@@ -342,13 +343,19 @@ function updateSaveMode(){
 // True when this page has a save endpoint to POST to. A file:// page or one
 // served statically has none, so nothing ever leaves the machine.
 function hasSaveServer(){
-  return !!SAVE_URL && /^https?:/i.test(SAVE_URL);
+  // Absolute (http(s)://…) OR a relative path ("/save", "save"). A relative
+  // ?save= resolves against the page origin, so it is a real endpoint — and
+  // calling it "no server" made the footer claim saves were local while the
+  // page uploaded them. Empty or a non-path value is still "no server".
+  return !!SAVE_URL && /^(https?:)?\//i.test(SAVE_URL);
 }
 
 // Base for /list and /file/: strip the /save path off SAVE_URL
 function serverBase(){
-  if(!SAVE_URL) return null;
-  try{ const u = new URL(SAVE_URL); return u.origin; }catch(_){ return null; }
+  if(!hasSaveServer()) return null;
+  // new URL(s, base) resolves a relative SAVE_URL against the page, so
+  // ?save=/save yields this page's own origin instead of throwing.
+  try{ const u = new URL(SAVE_URL, location.href); return u.origin; }catch(_){ return null; }
 }
 
 // ---------- state ----------
@@ -1067,6 +1074,9 @@ $('save').onclick = async ()=>{
   const stamp = new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
 
   try{
+    // fetch(null) stringifies to the literal "null" and POSTs the whole sketch
+    // to .../null. Never reach the network without a real endpoint.
+    if(!hasSaveServer()) throw new Error('no-save-server');
     const res = await fetch(SAVE_URL, {
       method:'POST',
       headers:{'Content-Type':'application/json'},
