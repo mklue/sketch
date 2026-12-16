@@ -205,15 +205,28 @@ mixed content and no CORS involved at all.
    srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
    ```
 
-2. Put **all three** routes in the proxy — not just `/save`. A saved sketch that
+2. Put **all four** routes in the proxy — not just `/save`. A saved sketch that
    cannot be listed or reopened is a half-working setup:
 
    ```nginx
    # inside the ACTIVE `listen 443 ssl` server block
-   location /save   { proxy_pass http://127.0.0.1:8792/save;   }
-   location /list   { proxy_pass http://127.0.0.1:8792/list;   }
-   location /file/  { proxy_pass http://127.0.0.1:8792/file/;  }
+   location = /save   { proxy_pass http://127.0.0.1:8792/save;   }  # exact, POST
+   location = /list   { proxy_pass http://127.0.0.1:8792/list;   }  # exact, GET
+   location = /health { proxy_pass http://127.0.0.1:8792/health; }  # liveness
+   location /file/    { proxy_pass http://127.0.0.1:8792/file/;  }  # prefix KEPT
    ```
+
+   **Two details here are load-bearing — do not "tidy" them.** Both were verified
+   on a real nginx against this server, not assumed:
+
+   - **`/file/` needs the slash on *both* sides.** With `location /file/` and
+     `proxy_pass .../file/`, nginx replaces the matched prefix, so
+     `/file/abc.png` arrives as `/file/abc.png`. Drop the slash from `proxy_pass`
+     and it arrives as `/abc.png`, which the server rejects → 404.
+   - **Use `=` (exact) for `/save` and `/list`.** A prefix `location /save` also
+     matches `/saveanything` and **relays it upstream** — the save server then
+     404s it, so it looks blocked from outside while the request still crossed the
+     trust boundary. `location = /save` stops it at nginx with no upstream hit.
 
    **Placement matters.** Many configs contain a commented-out duplicate of an existing
    `location` block further down. Adding your routes next to the commented one puts them
