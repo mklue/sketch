@@ -240,7 +240,24 @@ mixed content and no CORS involved at all.
    64 MB, so match it:
 
    ```nginx
-   client_max_body_size 64m;    # inside the same listen 443 ssl block
+   server {
+       listen 443 ssl;
+       server_name your-host;
+       client_max_body_size 64m;   # SERVER level — directly under server_name
+       ...
+   }
+   ```
+
+   **Put it at server level, not inside a `location`.** `client_max_body_size` is
+   inherited: a directive inside `location /something/` covers *only that location*.
+   A new `location = /save` inherits the nginx default of **1 MB**, and returns 413 on
+   the first sketch with a photo background. This is the easy mistake to make, because
+   configs that already have per-location body limits look like they cover the site.
+
+   ```nginx
+   # WRONG - covers only /something/, /save still inherits 1m
+   location /something/ { client_max_body_size 64m; ... }
+   location = /save     { proxy_pass http://127.0.0.1:8792/save; }
    ```
 
    Measure before assuming — a 4 MB sketch on disk is normal:
