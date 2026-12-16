@@ -278,17 +278,29 @@ mixed content and no CORS involved at all.
    sudo nginx -t && sudo systemctl reload nginx
    ```
 
-5. The page URL then needs **no `?save=` at all**:
+5. Load the page with a **relative** `?save=/save`:
 
    ```
-   https://your-host/Kluebot/sketch/index.html
+   https://your-host/Kluebot/sketch/index.html?save=/save
    ```
 
-   The page posts to `/save` on its own origin. Confirm the round trip, do not assume it:
+   The relative path resolves against the page origin, so it hits the proxy on the same
+   scheme and port — no mixed content, no CORS, no need to repeat the hostname.
+
+   **A bare URL with no `?save=` will not work here.** The page only auto-detects a save
+   server on `localhost`/`127.0.0.1`; anywhere else it reports *"Saves download to your
+   machine"* and never contacts the proxy. That is correct behaviour for a static copy,
+   and the wrong answer for a proxy setup — if you see it, the URL is missing `?save=`,
+   not the proxy misconfigured.
+
+   Confirm the round trip, do not assume it:
 
    ```bash
-   curl -sk -o /dev/null -w '%{http_code}\n' https://your-host/Kluebot/sketch/index.html   # 200
-   curl -s  -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8792/health                   # 200
+   curl -sk -o /dev/null -w '%{http_code}\n' \
+     'https://your-host/Kluebot/sketch/index.html?save=/save'   # page: 200
+   curl -sk -o /dev/null -w '%{http_code}\n' \
+     'https://your-host/save' -X POST -H 'Content-Type: application/json' -d '{}'  # not 404
+   curl -s  -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8792/health           # 200
    ```
 
 **Why not bind `0.0.0.0` behind a proxy:** the proxy would forward correctly while the
