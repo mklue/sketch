@@ -1,0 +1,8 @@
+# local working files
+*.bak-*
+_*.png
+inbox/
+
+# system cruft
+.DS_Store
+Thumbs.db

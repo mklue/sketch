@@ -1,0 +1,40 @@
+# Sketch — requirements
+#
+# The drawing tool itself has NO dependencies.
+#
+# index.html is a single self-contained file: plain HTML, CSS and JavaScript.
+# Open it in a browser and it works. There is nothing to install, no build
+# step, and no package manager involved.
+#
+# ---
+#
+# Optional: save server
+#
+# save_server.py is the only Python component, and it uses the STANDARD
+# LIBRARY ONLY. Nothing to pip install:
+#
+#   http.server, base64, json, os, re, sys, time
+#
+# Python 3.7 or newer is required (for http.server.ThreadingHTTPServer).
+#
+# Start it with:
+#   python3 save_server.py
+#
+# It listens on port 8791 and writes sketches into inbox/.
+#
+# ---
+#
+# Optional: running the automated checks
+#
+# The interaction tests in this repo were run with Playwright driving a real
+# Chromium browser. These are development-time only and not needed to use the
+# tool:
+#
+#   playwright>=1.40     # browser automation for the test scripts
+#
+# Install the browser once with:
+#   python3 -m playwright install chromium
+#
+# ---
+#
+# If you only want to draw: install nothing.

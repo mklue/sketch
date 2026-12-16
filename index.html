@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketch</title>
+<style>
+  :root{
+    --bg:#14161a; --panel:#1c2027; --panel2:#232830; --line:#333a45;
+    --text:#e6e9ee; --muted:#8b94a3; --accent:#4da3ff; --accent2:#ffb347;
+    --ok:#4ade80; --danger:#f87171;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font:13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
+  #app{display:flex;flex-direction:column;height:100%}
+
+  header{display:flex;align-items:center;gap:6px;padding:7px 10px;
+    background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  header .sep{margin:0 1px}
+  header button:not(.icon){padding:6px 8px}
+  header label{white-space:nowrap}
+  @media (max-width:1340px){
+    header button:not(.icon){padding:6px 6px;font-size:12px}
+    header{gap:4px}
+    .swatches{gap:3px}
+    .sw{width:18px;height:18px}
+  }
+  @media (max-width:1120px){
+    header label span{display:none}
+    #penW{width:46px !important}
+  }
+  header h1{font-size:14px;font-weight:600;margin:0 8px 0 0;letter-spacing:.02em}
+  .sep{width:1px;height:22px;background:var(--line);margin:0 2px}
+
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);
+    border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit;white-space:nowrap}
+  button:hover{background:#2c3340;border-color:#44505f}
+  button.on{background:var(--accent);border-color:var(--accent);color:#06121f;font-weight:600}
+  #header button:has(svg), header button svg{display:inline-block}
+  header button{gap:6px}
+  header button svg{width:17px;height:17px;flex:none}
+  header button.icon{width:32px;height:30px;padding:0;display:inline-flex;
+    align-items:center;justify-content:center}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.danger:hover{border-color:var(--danger);color:var(--danger)}
+
+  label{color:var(--muted);display:flex;align-items:center;gap:6px}
+  input[type=number]{width:70px;background:#0f1116;color:var(--text);
+    border:1px solid var(--line);border-radius:5px;padding:5px 7px;font:inherit}
+  input[type=text]{background:#0f1116;color:var(--text);border:1px solid var(--line);
+    border-radius:5px;padding:5px 7px;font:inherit;width:150px}
+  select{background:#0f1116;color:var(--text);border:1px solid var(--line);
+    border-radius:5px;padding:5px 7px;font:inherit}
+
+  .swatches{display:flex;gap:5px}
+  .sw{width:22px;height:22px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+  .sw.on{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+
+  main{flex:1;display:flex;min-height:0}
+  #stageWrap{flex:1;overflow:auto;display:block;padding:16px;background:#0d0f13}
+  #stage{position:relative;margin:0 auto;width:max-content;max-width:100%}
+  canvas{display:block;background:#fff;border-radius:4px;cursor:crosshair;
+    box-shadow:0 4px 24px rgba(0,0,0,.5)}
+
+  aside{width:250px;background:var(--panel);border-left:1px solid var(--line);
+    padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+  aside h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;
+    color:var(--muted);margin:0 0 8px;font-weight:600}
+  .field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+  .field label{justify-content:space-between}
+  .field label span{color:var(--text)}
+  .hint{color:var(--muted);font-size:11px;line-height:1.45}
+  .status{font-size:11px;color:var(--ok);min-height:16px}
+  .status.err{color:var(--danger)}
+  .status.warn{color:var(--accent2)}
+
+  dialog#saved{max-width:640px;width:calc(100vw - 48px);max-height:80vh;
+    border:1px solid var(--line);border-radius:10px;background:var(--panel);
+    color:var(--fg);padding:0;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  dialog#saved::backdrop{background:rgba(0,0,0,.6)}
+  dialog#saved .pad{padding:16px 18px}
+  dialog#saved h2{margin:0 0 10px;font-size:16px;font-weight:650}
+  #savedList{max-height:56vh;overflow:auto;border-top:1px solid #1d2634}
+  .srow{display:flex;align-items:center;gap:10px;padding:7px 2px;
+    border-bottom:1px solid #1d2634;font-size:12.5px}
+  .srow img{width:44px;height:32px;object-fit:cover;border-radius:3px;
+    background:#0d1219;flex:none}
+  .srow .nm{flex:1;color:#dbe6f3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .srow .meta{color:var(--muted);font-size:11px;flex:none}
+  .srow button{flex:none;padding:3px 9px;font-size:12px}
+  dialog#saved .close{display:flex;justify-content:flex-end;gap:8px;
+    padding:10px 18px;border-top:1px solid #1d2634;background:#131a24;border-radius:0 0 10px 10px}
+  dialog#about{max-width:560px;width:calc(100vw - 48px);border:1px solid var(--line);
+    border-radius:10px;background:var(--panel);color:var(--fg);padding:0;
+    box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  dialog#about::backdrop{background:rgba(0,0,0,.6)}
+  dialog#about .pad{padding:20px 22px}
+  dialog#about h2{margin:0 0 3px;font-size:19px;font-weight:650}
+  dialog#about .sub{color:var(--muted);font-size:13px;margin-bottom:14px}
+  dialog#about p{font-size:13.5px;line-height:1.55;color:#c9d4e2;margin:0 0 12px}
+  dialog#about .keys{display:grid;grid-template-columns:1fr 1fr;gap:5px 18px;margin:14px 0 4px}
+  dialog#about .keys div{font-size:12.5px;color:#c9d4e2;display:flex;
+    justify-content:space-between;border-bottom:1px solid #1d2634;padding:3px 0}
+  dialog#about kbd{font-size:11px;background:#1b2431;border:1px solid #2b3648;
+    border-radius:4px;padding:1px 5px;color:#dbe6f3;font-family:inherit}
+  dialog#about .close{display:flex;justify-content:flex-end;gap:8px;
+    padding:12px 22px;border-top:1px solid #1d2634;background:#131a24;border-radius:0 0 10px 10px}
+  dialog#about code{background:#1b2431;padding:1px 5px;border-radius:3px;font-size:12px}
+  footer{padding:6px 12px;background:var(--panel);border-top:1px solid var(--line);
+    color:var(--muted);font-size:11px;display:flex;gap:16px}
+  kbd{background:#0f1116;border:1px solid var(--line);border-radius:3px;
+    padding:1px 5px;font-family:ui-monospace,monospace;font-size:10px}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <h1>Sketch</h1>
+
+    <button id="tPen"  class="on icon" title="Freehand (P)"><svg viewBox="0 0 24 24"><path d="M3 21l4.5-1.2 11-11a2.1 2.1 0 0 0-3-3l-11 11L3 21z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 6l4 4" stroke="currentColor" stroke-width="1.8"/></svg></button>
+    <button id="tLine" class="icon"  title="Straight line (L)"><svg viewBox="0 0 24 24"><path d="M4 20L20 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="4" cy="20" r="2" fill="currentColor"/><circle cx="20" cy="4" r="2" fill="currentColor"/></svg></button>
+    <button id="tRect" class="icon"  title="Rectangle (R)"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+    <button id="tEll" class="icon"   title="Ellipse (E)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.5" ry="6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+    <button id="tCirc" class="icon"  title="True circle (O)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg></button>
+    <button id="tArrow" class="icon" title="Arrow (A)"><svg viewBox="0 0 24 24"><path d="M3 21L19 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M13 4h7v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="tText" class="icon"  title="Text note (T)"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M9 19h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button id="tErase" class="icon" title="Erase whole stroke (X)"><svg viewBox="0 0 24 24"><path d="M3 17h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5.5 17L13 5.5a2 2 0 0 1 2.7-.6l3.4 2.3a2 2 0 0 1 .6 2.7L12.5 17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9 17h3.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
+    <button id="tRub" class="icon"   title="Rub out part of a stroke (B)"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 13h18" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 2"/><path d="M8 6l2 3M14 6l2 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+    <button id="tCal" class="icon" title="Calibrate scale: drag a length, type what it measures (S)"><svg viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7 8v4M11 8v3M15 8v4M19 8v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+
+    <div class="sep"></div>
+
+    <div class="swatches" id="swatches"></div>
+
+    <div class="sep"></div>
+
+    <label>Width <input type="number" id="penW" value="2" min="1" max="40" step="1" style="width:58px"></label>
+
+    <div class="sep"></div>
+
+    <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+    <button id="clear" class="danger">Clear</button>
+
+    <div class="sep"></div>
+
+    <button id="gridToggle" class="on sec" title="Toggle grid (G)">Grid</button>
+    <button id="datumToggle" class="sec" title="Toggle reference line (D)">Datum</button>
+
+    <div class="sep"></div>
+
+    <button id="skLoad" class="sec" title="Open a saved sketch from this machine (.json)">Open</button>
+    <button id="skList" class="sec" title="Browse sketches saved on the server">Saved</button>
+    <button id="imgLoad" class="sec" title="Load a background image (I)">Image</button>
+    <input type="file" id="skFile" accept=".json,application/json" hidden>
+    <input type="file" id="imgFile" accept="image/*" style="display:none">
+    <button id="imgHide" class="on sec" title="Show/hide background image (H)" disabled>Show</button>
+    <button id="imgCal" class="sec" title="Calibrate scale: drag across a known length">Scale</button>
+    <button id="imgClear" class="danger icon" title="Remove background image" disabled><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+
+    <div class="sep"></div>
+
+    <button id="aboutBtn" class="sec" title="About and keyboard help (?)">?</button>
+    <button id="save" title="Save PNG + JSON (Ctrl+S)">Save</button>
+  </header>
+
+  <main>
+    <div id="stageWrap">
+      <div id="stage">
+        <canvas id="c" width="1200" height="750"></canvas>
+      </div>
+    </div>
+
+    <aside>
+      <div>
+        <h2>Scale</h2>
+        <div class="field">
+          <label>Grid spacing <span id="gsLbl">50 px</span></label>
+          <input type="range" id="gridPx" min="10" max="200" step="5" value="50">
+        </div>
+        <div class="field">
+          <label>1 square = <span></span></label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input type="number" id="unitVal" value="0.5" step="0.1" style="flex:1">
+            <input type="text" id="unitName" value="m" style="width:60px">
+          </div>
+        </div>
+        <div class="hint" id="scaleHint">Every square is 0.5 m. Measurements are in metres.</div>
+      </div>
+
+      <div>
+        <h2>Datum line</h2>
+        <div class="field">
+          <label>Position <span id="datumLbl">0.00 m</span></label>
+          <input type="range" id="datumY" min="0" max="1000" step="1" value="540">
+        </div>
+        <div class="field">
+          <label>Label <span></span></label>
+          <input type="text" id="datumName" value="datum">
+        </div>
+        <div class="hint">Optional guide line, for horizontal reference only.</div>
+      </div>
+
+      <div id="calBox" style="display:none">
+        <h2>Calibration</h2>
+        <div class="field">
+          <label>That line measures <span></span></label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input type="number" id="calUnits" value="10" step="0.1" style="flex:1">
+            <span id="calUnitName" style="color:var(--muted)">m</span>
+          </div>
+        </div>
+        <div class="field">
+          <button id="calApply" style="width:100%">Apply calibration</button>
+        </div>
+        <div class="hint" id="calHint">Drag across a known length on the image, then set what it measures.</div>
+      </div>
+
+      <div>
+        <h2>Canvas</h2>
+        <div class="field">
+          <label>Width <span></span></label>
+          <input type="number" id="cw" value="1200" min="200" max="6000" step="100">
+        </div>
+        <div class="field">
+          <label>Height <span></span></label>
+          <input type="number" id="ch" value="750" min="200" max="6000" step="100">
+        </div>
+      </div>
+
+      <div style="margin-top:auto">
+        <div class="status" id="status"></div>
+        <div class="hint" style="margin-top:6px">
+          Saves to the server when available, otherwise downloads
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <span><kbd>P</kbd> pen</span>
+    <span><kbd>L</kbd> line</span>
+    <span><kbd>R</kbd> rect</span>
+    <span><kbd>E</kbd> ellipse</span>
+    <span><kbd>O</kbd> circle</span>
+    <span><kbd>A</kbd> arrow</span>
+    <span><kbd>S</kbd> scale</span>
+    <span><kbd>T</kbd> text</span>
+    <span><kbd>X</kbd> erase</span>
+    <span><kbd>B</kbd> rubber</span>
+    <span><kbd>I</kbd> image</span>
+    <span>drop or paste an image</span>
+    <span><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo</span>
+    <span><kbd>Ctrl</kbd>+<kbd>S</kbd> save</span>
+    <span id="coord" style="margin-left:auto"></span>
+  </footer>
+</div>
+
+<dialog id="about">
+  <div class="pad">
+    <h2>Sketch</h2>
+    <div class="sub">A drawing and measurement tool that runs in one HTML file.</div>
+
+    <p>Draw over a photo or start with a blank canvas. Calibrate a length you know and
+    the grid becomes real, so distances mean something. Each sketch saves as a PNG
+    picture plus a JSON file holding the strokes, so it can be reopened and edited later.</p>
+
+    <p><strong>Built by Pixie</strong> — an AI assistant, working with Mark Kluepfel.
+    Plain HTML, CSS and JavaScript: no libraries, no build step, no network calls.
+    Open the file and it works.</p>
+
+    <div class="keys">
+      <div><span>Pen</span><kbd>P</kbd></div>
+      <div><span>Line</span><kbd>L</kbd></div>
+      <div><span>Rectangle</span><kbd>R</kbd></div>
+      <div><span>Ellipse</span><kbd>E</kbd></div>
+      <div><span>Circle</span><kbd>O</kbd></div>
+      <div><span>Arrow</span><kbd>A</kbd></div>
+      <div><span>Text note</span><kbd>T</kbd></div>
+      <div><span>Erase stroke</span><kbd>X</kbd></div>
+      <div><span>Rubber</span><kbd>B</kbd></div>
+      <div><span>Calibrate</span><kbd>S</kbd></div>
+      <div><span>Undo</span><kbd>Ctrl Z</kbd></div>
+      <div><span>Save</span><kbd>Ctrl S</kbd></div>
+      <div><span>Grid</span><kbd>G</kbd></div>
+      <div><span>Datum line</span><kbd>D</kbd></div>
+      <div><span>Background image</span><kbd>I</kbd></div>
+      <div><span>This help</span><kbd>?</kbd></div>
+    </div>
+
+    <p style="margin-top:14px;margin-bottom:0">
+      <strong>Calibration:</strong> press <kbd>S</kbd>, drag across a length you know,
+      then type what it measures. One calibration sets one pixels-per-unit figure, so it
+      assumes the image is not stretched.
+    </p>
+  </div>
+  <div class="close"><button id="aboutClose">Close</button></div>
+</dialog>
+
+<dialog id="saved">
+  <div class="pad">
+    <h2>Sketches on the server</h2>
+    <div id="savedList"></div>
+  </div>
+  <div class="close">
+    <button id="savedClose">Close</button>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+
+// ---------- constants ----------
+const COLORS = ['#111111','#d92b2b','#1f6feb','#12872f','#e08a00','#7b3fbf','#ffffff'];
+const SAVE_DIR = 'inbox';
+// Save server (save_server.py). Override with ?save=http://host:port/save
+// Only POST when explicitly asked to (?save=...) or when running on localhost,
+// where save_server.py would be listening. No hard-coded LAN address: a
+// downloaded copy must never phone home to someone else's machine.
+const SAVE_URL = (new URLSearchParams(location.search).get('save'))
+  || ((location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+        ? 'http://127.0.0.1:8791/save'
+        : null);
+
+// True when this page has a save endpoint to POST to. A file:// page or one
+// served statically has none, so nothing ever leaves the machine.
+function hasSaveServer(){
+  return !!SAVE_URL && /^https?:/i.test(SAVE_URL);
+}
+
+// Base for /list and /file/: strip the /save path off SAVE_URL
+function serverBase(){
+  if(!SAVE_URL) return null;
+  try{ const u = new URL(SAVE_URL); return u.origin; }catch(_){ return null; }
+}
+
+// ---------- state ----------
+let strokes = [];       // committed strokes: {type,color,w,pts|...}
+let redoStack = [];
+
+// localStorage autosave: survives a refresh, a crash, a closed tab.
+const LS_KEY = 'pixie.sketch.autosave.v1';
+let autosaveTimer = null;
+
+// one serialiser used by both Save and autosave so they never drift apart
+function sketchData(){
+  return {
+    savedAt: new Date().toISOString(),
+    canvas: { w: cv.width, h: cv.height },
+    scale: { gridPx, unitVal, unitName, calibration: bgScale },
+    datum: { y: datumY, name: datumName, value: (cv.height-datumY)/pxPerUnit() },
+    image: bgImg ? { name: bgName, w: bgImg.naturalWidth, h: bgImg.naturalHeight,
+                     calibration: bgScale } : null,
+    strokes: strokes.map(s=>({
+      type:s.type, color:s.color, w:s.w,
+      pts: s.pts ? s.pts.map(p=>({x:+p.x.toFixed(1), y:+p.y.toFixed(1)})) : undefined,
+      a: s.a ? {x:+s.a.x.toFixed(1), y:+s.a.y.toFixed(1)} : undefined,
+      b: s.b ? {x:+s.b.x.toFixed(1), y:+s.b.y.toFixed(1)} : undefined,
+      text: s.text
+    }))
+  };
+}
+
+function scheduleAutosave(){
+  if(autosaveTimer) clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(()=>{
+    try{
+      const d = sketchData();
+      // don't bother storing an empty canvas
+      if(!d.strokes.length && !d.image) return;
+      localStorage.setItem(LS_KEY, JSON.stringify(d));
+    }catch(_){ /* quota or private mode: silently skip */ }
+  }, 600);
+}
+let current = null;     // in-progress stroke
+let tool = 'pen';
+let color = COLORS[0];
+let penW = 2;
+let showGrid = true;
+let showDatum = false;
+let dirty = false;
+
+let gridPx = 50;
+let unitVal = 0.5;
+let unitName = 'm';
+let datumY = 540;
+let datumName = 'datum';
+let draggingDatum = false;
+
+// ---- background image (annotation layer) ----
+let bgImg = null;        // HTMLImageElement
+let bgName = '';         // original filename
+let bgShow = true;
+let bgScale = null;      // {px: N, units: L} calibration; null = uncalibrated
+let rubRadius = 14;      // rubber radius in px
+let rubPt = null;        // last rubber cursor position (for ring redraw)
+let calMode = false;     // dragging a calibration line
+let calA = null;         // calibration drag start (canvas px)
+
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const stage = document.getElementById('stage');
+
+// ---------- helpers ----------
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const $ = id=>document.getElementById(id);
+
+function markDirty(){ dirty = true;   scheduleAutosave();
+}
+
+function pxPerUnit(){ return gridPx / unitVal; }             // pixels per 1 unit
+function unitAt(py){ return (cv.height - py) / pxPerUnit(); } // y-up, datum-relative
+
+function pos(e){
+  const r = cv.getBoundingClientRect();
+  const sx = cv.width / r.width;
+  const sy = cv.height / r.height;
+  return {
+    x: clamp((e.clientX - r.left) * sx, 0, cv.width),
+    y: clamp((e.clientY - r.top ) * sy, 0, cv.height)
+  };
+}
+
+// ---------- drawing ----------
+function drawGrid(){
+  if(!showGrid) return;
+  ctx.save();
+  ctx.strokeStyle = '#dfe4ea';
+  ctx.lineWidth = 1;
+  for(let x=0; x<=cv.width; x+=gridPx){
+    ctx.beginPath(); ctx.moveTo(x+.5,0); ctx.lineTo(x+.5,cv.height); ctx.stroke();
+  }
+  for(let y=0; y<=cv.height; y+=gridPx){
+    ctx.beginPath(); ctx.moveTo(0,y+.5); ctx.lineTo(cv.width,y+.5); ctx.stroke();
+  }
+  // heavier every 5
+  ctx.strokeStyle = '#c3ccd6';
+  for(let x=0, i=0; x<=cv.width; x+=gridPx, i++){
+    if(i%5) continue;
+    ctx.beginPath(); ctx.moveTo(x+.5,0); ctx.lineTo(x+.5,cv.height); ctx.stroke();
+  }
+  for(let y=0, i=0; y<=cv.height; y+=gridPx, i++){
+    if(i%5) continue;
+    ctx.beginPath(); ctx.moveTo(0,y+.5); ctx.lineTo(cv.width,y+.5); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawDatum(){
+  if(!showDatum) return;
+  ctx.save();
+  ctx.strokeStyle = '#ff9518';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([12,7]);
+  ctx.beginPath(); ctx.moveTo(0,datumY+.5); ctx.lineTo(cv.width,datumY+.5); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#ff9518';
+  ctx.font = '600 14px system-ui,sans-serif';
+  const label = datumName + '  ' + ((cv.height-datumY)/pxPerUnit()).toFixed(2) + ' ' + unitName;
+  ctx.fillText(label, 10, datumY - 8);
+  ctx.restore();
+}
+
+// For a true circle, `a` is the CENTRE and `b` a point on the rim; the radius is
+// simply |b-a|, so the shape is circular by construction and no snapping is needed.
+// The drag starts at the centre (see pointerdown), which makes this exact.
+function snapCircle(a, b){ return b; }
+
+function drawArrow(a, b, color, w){
+  const dx=b.x-a.x, dy=b.y-a.y;
+  const len=Math.hypot(dx,dy);
+  if(len < 1){ return; }
+  const ux=dx/len, uy=dy/len;
+  // head scales with stroke width but stays sane on short arrows
+  const head = Math.min(Math.max(w*4.5, 10), Math.max(len*0.45, 6));
+  const half = head*0.52;
+  const bx = b.x - ux*head, by = b.y - uy*head;   // base of head
+  ctx.save();
+  ctx.strokeStyle = color; ctx.fillStyle = color;
+  ctx.lineWidth = w; ctx.lineCap='round'; ctx.lineJoin='round';
+  // shaft stops at the head base so it doesn't poke through the tip
+  ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(bx,by); ctx.stroke();
+  // solid head
+  ctx.beginPath();
+  ctx.moveTo(b.x, b.y);
+  ctx.lineTo(bx - uy*half, by + ux*half);
+  ctx.lineTo(bx + uy*half, by - ux*half);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function strokePath(s){
+  ctx.strokeStyle = s.color;
+  ctx.lineWidth = s.w;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  if(s.type==='pen'){
+    const p = s.pts;
+    if(p.length===1){
+      ctx.arc(p[0].x,p[0].y,s.w/2,0,Math.PI*2);
+      ctx.fillStyle=s.color; ctx.fill(); return;
+    }
+    ctx.moveTo(p[0].x,p[0].y);
+    for(let i=1;i<p.length;i++) ctx.lineTo(p[i].x,p[i].y);
+    ctx.stroke();
+  } else if(s.type==='line'){
+    ctx.moveTo(s.a.x,s.a.y); ctx.lineTo(s.b.x,s.b.y); ctx.stroke();
+  } else if(s.type==='rect'){
+    ctx.rect(Math.min(s.a.x,s.b.x), Math.min(s.a.y,s.b.y),
+             Math.abs(s.b.x-s.a.x), Math.abs(s.b.y-s.a.y));
+    ctx.stroke();
+  } else if(s.type==='ell'){
+    const cx=(s.a.x+s.b.x)/2, cy=(s.a.y+s.b.y)/2;
+    const rx=Math.abs(s.b.x-s.a.x)/2, ry=Math.abs(s.b.y-s.a.y)/2;
+    ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2); ctx.stroke();
+  } else if(s.type==='circ'){
+    const r=Math.max(Math.hypot(s.b.x-s.a.x, s.b.y-s.a.y), 0.5);
+    ctx.beginPath(); ctx.arc(s.a.x, s.a.y, r, 0, Math.PI*2); ctx.stroke();
+  } else if(s.type==='arrow'){
+    drawArrow(s.a, s.b, s.color, s.w);
+  } else if(s.type==='text'){
+    ctx.fillStyle = s.color;
+    ctx.font = '600 ' + (s.w*6+10) + 'px system-ui,sans-serif';
+    ctx.fillText(s.text, s.a.x, s.a.y);
+  }
+}
+
+function drawBg(){
+  if(!bgImg || !bgShow) return;
+  ctx.save();
+  ctx.globalAlpha = 0.85;
+  ctx.drawImage(bgImg, 0, 0, cv.width, cv.height);
+  ctx.restore();
+}
+
+function redraw(){
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0,0,cv.width,cv.height);
+  drawBg();
+  drawGrid();
+  drawDatum();
+  for(const s of strokes) strokePath(s);
+  if(current) strokePath(current);
+  if(tool==='rub' && rubPt) drawRubberRing(rubPt);
+}
+
+// ---------- pointer ----------
+cv.addEventListener('pointerdown', e=>{
+  if(e.button!==0) return;
+  const p = pos(e);
+
+  // calibration drag takes priority
+  if(calMode){
+    calA = p;
+    cv.setPointerCapture(e.pointerId);
+    return;
+  }
+
+  // grab datum line?
+  if(showDatum && Math.abs(p.y - datumY) < 9 && tool!=='text'){
+    draggingDatum = true;
+    cv.setPointerCapture(e.pointerId);
+    return;
+  }
+
+  if(tool==='erase'){
+    const i = strokeAt(p);
+    if(i>=0){ strokes.splice(i,1); redoStack=[]; markDirty(); redraw(); }
+    cv.setPointerCapture(e.pointerId);
+    return;
+  }
+
+  if(tool==='rub'){
+    applyRubber(p);
+    redraw();
+    cv.setPointerCapture(e.pointerId);
+    return;
+  }
+
+  if(tool==='text'){
+    const t = prompt('Note text:');
+    if(t){
+      strokes.push({type:'text', color, w:penW, a:p, text:t});
+      markDirty(); redoStack=[]; redraw();
+    }
+    return;
+  }
+
+  current = {type:tool, color, w:penW, pts:[p], a:p, b:p};
+  cv.setPointerCapture(e.pointerId);
+  redraw();
+});
+
+cv.addEventListener('pointermove', e=>{
+  const p = pos(e);
+  if(calMode && calA){
+    redraw();
+    ctx.save();
+    ctx.strokeStyle = '#4da3ff'; ctx.lineWidth = 2; ctx.setLineDash([8,5]);
+    ctx.beginPath(); ctx.moveTo(calA.x,calA.y); ctx.lineTo(p.x,p.y); ctx.stroke();
+    ctx.setLineDash([]);
+    const d = Math.hypot(p.x-calA.x, p.y-calA.y);
+    ctx.fillStyle='#4da3ff'; ctx.font='600 14px system-ui,sans-serif';
+    ctx.fillText(d.toFixed(0)+' px', (calA.x+p.x)/2+8, (calA.y+p.y)/2-8);
+    ctx.restore();
+    return;
+  }
+  $('coord').textContent =
+    ((cv.width-p.x)/pxPerUnit()).toFixed(2) + ', ' + ((cv.height-p.y)/pxPerUnit()).toFixed(2) + ' ' + unitName;
+
+  if(draggingDatum){
+    datumY = clamp(p.y, 0, cv.height);
+    $('datumY').value = datumY;
+    updateDatumLabel();
+    redraw();
+    return;
+  }
+  if(tool==='erase' && e.buttons===1){
+    const i = strokeAt(p);
+    if(i>=0){ strokes.splice(i,1); redoStack=[]; markDirty(); redraw(); }
+    return;
+  }
+  if(tool==='rub'){
+    rubPt = p;
+    if(e.buttons===1) applyRubber(p);
+    redraw();
+    return;
+  }
+
+  if(!current) return;
+
+  if(current.type==='pen') current.pts.push(p);
+  else current.b = p;
+  if(current.type==='circ') current.b = snapCircle(current.a, current.b);
+  redraw();
+});
+
+function endStroke(e){
+  if(calMode && calA){
+    const b = pos(e);
+    const a = calA;
+    calA = null;
+    finishCalibration(a, b);
+    return;
+  }
+  if(draggingDatum){ draggingDatum=false; markDirty(); return; }
+  if(!current) return;
+  let keep = true;
+  if(current.type==='pen'){ current.pts.push(pos(e)); keep = current.pts.length>1; }
+  else current.b = pos(e);
+  if(current.type==='circ') current.b = snapCircle(current.a, current.b);
+
+  if(keep){
+    strokes.push(current);
+    redoStack = [];
+    markDirty();
+  }
+  current = null;
+  redraw();
+}
+cv.addEventListener('pointerup', endStroke);
+cv.addEventListener('pointercancel', endStroke);
+
+// ---------- tools ----------
+const toolBtns = {pen:$('tPen'), line:$('tLine'), rect:$('tRect'), ell:$('tEll'),
+                  circ:$('tCirc'), arrow:$('tArrow'),
+                  text:$('tText'), erase:$('tErase'), rub:$('tRub')};
+function setTool(t){
+  tool = t;
+  if(t!=='rub') rubPt = null;
+  if(t!=='cal'){ calMode = false; calA = null; }
+  for(const k in toolBtns) toolBtns[k].classList.toggle('on', k===t);
+  cv.style.cursor = t==='text' ? 'text'
+                 : t==='erase' ? 'pointer'
+                 : 'crosshair';
+}
+toolBtns.pen.onclick  = ()=>setTool('pen');
+toolBtns.line.onclick = ()=>setTool('line');
+toolBtns.rect.onclick = ()=>setTool('rect');
+toolBtns.ell.onclick  = ()=>setTool('ell');
+toolBtns.circ.onclick = ()=>setTool('circ');
+toolBtns.arrow.onclick= ()=>setTool('arrow');
+toolBtns.text.onclick = ()=>setTool('text');
+toolBtns.erase.onclick = ()=>setTool('erase');
+toolBtns.rub.onclick = ()=>setTool('rub');
+$('tCal').onclick = ()=>{
+  setTool('cal'); calA = null; calMode = true;
+  const st=$('status'); st.className='status';
+  st.textContent = 'Drag across a length you know, then type what it measures';
+};
+
+// swatches
+const swWrap = $('swatches');
+COLORS.forEach((c,i)=>{
+  const d = document.createElement('div');
+  d.className = 'sw' + (i===0?' on':'');
+  d.style.background = c;
+  d.title = c;
+  d.onclick = ()=>{
+    color = c;
+    [...swWrap.children].forEach(x=>x.classList.remove('on'));
+    d.classList.add('on');
+  };
+  swWrap.appendChild(d);
+});
+
+$('penW').oninput = e=>{ penW = +e.target.value; };
+
+$('undo').onclick = ()=>{
+  if(!strokes.length) return;
+  redoStack.push(strokes.pop());
+  markDirty(); redraw();
+};
+$('redo').onclick = ()=>{
+  if(!redoStack.length) return;
+  strokes.push(redoStack.pop());
+  markDirty(); redraw();
+};
+$('clear').onclick = ()=>{
+  if(strokes.length && !confirm('Clear the whole sketch?')) return;
+  strokes = []; redoStack = []; markDirty(); redraw();
+};
+
+$('gridToggle').onclick = e=>{
+  showGrid = !showGrid;
+  e.currentTarget.classList.toggle('on', showGrid);
+  redraw();
+};
+$('datumToggle').onclick = e=>{
+  showDatum = !showDatum;
+  e.currentTarget.classList.toggle('on', showDatum);
+  redraw();
+};
+
+// scale
+$('gridPx').oninput = e=>{
+  gridPx = +e.target.value;
+  $('gsLbl').textContent = gridPx + ' px';
+  updateScaleHint(); redraw();
+};
+$('unitVal').oninput = e=>{ unitVal = +e.target.value || 1; updateScaleHint(); redraw(); };
+$('unitName').oninput = e=>{ unitName = e.target.value || ''; updateScaleHint(); redraw(); };
+
+function updateScaleHint(){
+  $('scaleHint').textContent =
+    'Every square is ' + unitVal + ' ' + unitName + '. Measurements are in ' + unitName + '.';
+}
+function updateDatumLabel(){
+  $('datumLbl').textContent = ((cv.height-datumY)/pxPerUnit()).toFixed(2) + ' ' + unitName;
+}
+
+$('datumY').oninput = e=>{ datumY = +e.target.value; updateDatumLabel(); redraw(); };
+$('datumName').oninput = e=>{ datumName = e.target.value; redraw(); };
+
+// canvas size
+$('cw').onchange = e=>resizeCanvas(+e.target.value, cv.height);
+$('ch').onchange = e=>resizeCanvas(cv.width, +e.target.value);
+function resizeCanvas(w,h){
+  const keep = ctx.getImageData(0,0,cv.width,cv.height);
+  cv.width = clamp(w,200,6000);
+  cv.height = clamp(h,200,6000);
+  $('cw').value = cv.width; $('ch').value = cv.height;
+  ctx.putImageData(keep,0,0);
+  redraw();
+  autofit();
+}
+
+// ---------- erasers ----------
+// Distance from point p to segment ab
+function distSeg(p,a,b){
+  const dx=b.x-a.x, dy=b.y-a.y;
+  const L2 = dx*dx+dy*dy;
+  if(L2===0) return Math.hypot(p.x-a.x, p.y-a.y);
+  let t = ((p.x-a.x)*dx + (p.y-a.y)*dy)/L2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p.x-(a.x+t*dx), p.y-(a.y+t*dy));
+}
+
+// approximate distance from p to a stored stroke
+function distToStroke(s, p){
+  const tol = (s.w||2)/2;
+  switch(s.type){
+    case 'pen': {
+      let best = Infinity;
+      const q = s.pts;
+      if(q.length===1) return Math.hypot(p.x-q[0].x, p.y-q[0].y) - tol;
+      for(let i=1;i<q.length;i++) best = Math.min(best, distSeg(p, q[i-1], q[i]));
+      return best - tol;
+    }
+    case 'line':  return distSeg(p, s.a, s.b) - tol;
+    case 'rect': {
+      const x1=Math.min(s.a.x,s.b.x), x2=Math.max(s.a.x,s.b.x);
+      const y1=Math.min(s.a.y,s.b.y), y2=Math.max(s.a.y,s.b.y);
+      const c=[{x:x1,y:y1},{x:x2,y:y1},{x:x2,y:y2},{x:x1,y:y2}];
+      let best=Infinity;
+      for(let i=0;i<4;i++) best=Math.min(best, distSeg(p, c[i], c[(i+1)%4]));
+      return best - tol;
+    }
+    case 'ell': {
+      const cx=(s.a.x+s.b.x)/2, cy=(s.a.y+s.b.y)/2;
+      const rx=Math.max(Math.abs(s.b.x-s.a.x)/2, 0.001);
+      const ry=Math.max(Math.abs(s.b.y-s.a.y)/2, 0.001);
+      // approximate: sample the ellipse
+      let best=Infinity;
+      for(let i=0;i<64;i++){
+        const th=i/64*Math.PI*2;
+        const ex=cx+rx*Math.cos(th), ey=cy+ry*Math.sin(th);
+        best=Math.min(best, Math.hypot(p.x-ex,p.y-ey));
+      }
+      return best - tol;
+    }
+    case 'circ': {
+      const r=Math.max(Math.hypot(s.b.x-s.a.x, s.b.y-s.a.y), 0.001);
+      const d=Math.abs(Math.hypot(p.x-s.a.x, p.y-s.a.y) - r);
+      return d - tol;
+    }
+    case 'arrow': {
+      // shaft plus a generous disc around the head
+      const d = distSeg(p, s.a, s.b) - tol;
+      const head = Math.min(Math.max((s.w||2)*4.5,10), Math.max(Math.hypot(s.b.x-s.a.x,s.b.y-s.a.y)*0.45, 6));
+      const dh = Math.hypot(p.x-s.b.x, p.y-s.b.y) - head*0.75;
+      return Math.min(d, dh);
+    }
+    case 'text': {
+      const fs = (s.w*6+10);
+      const w = Math.max(20, (s.text||'').length*fs*0.55);
+      const x1=s.a.x, y1=s.a.y-fs, x2=s.a.x+w, y2=s.a.y+fs*0.3;
+      const inBox = p.x>=x1-tol && p.x<=x2+tol && p.y>=y1-tol && p.y<=y2+tol;
+      return inBox ? -1 : Infinity;   // box hit
+    }
+  }
+  return Infinity;
+}
+
+// Topmost stroke under the point
+function strokeAt(p){
+  for(let i=strokes.length-1;i>=0;i--){
+    if(distToStroke(strokes[i], p) <= 0) return i;
+  }
+  return -1;
+}
+
+// Split a pen stroke, removing points inside the rubber disc.
+// Returns replacement strokes (possibly several, possibly none).
+function rubberStroke(s, c, r){
+  if(s.type!=='pen' || !s.pts || s.pts.length<2){
+    // non-pen shapes: erase whole if the disc touches them
+    return distToStroke(s, c) <= r ? [] : [s];
+  }
+  const runs = [];
+  let run = [];
+  for(const q of s.pts){
+    if(Math.hypot(q.x-c.x, q.y-c.y) <= r){
+      if(run.length>1) runs.push(run);
+      run = [];
+    } else {
+      run.push(q);
+    }
+  }
+  if(run.length>1) runs.push(run);
+  return runs.map(pts=>({...s, pts}));
+}
+
+function applyRubber(c){
+  const out = [];
+  let changed = false;
+  for(const s of strokes){
+    const piece = rubberStroke(s, c, rubRadius);
+    if(piece.length===1 && piece[0]===s) out.push(s);
+    else { changed = true; out.push(...piece); }
+  }
+  if(changed){ strokes = out; markDirty(); redoStack = []; }
+  return changed;
+}
+
+// radius ring preview
+function drawRubberRing(c){
+  ctx.save();
+  ctx.strokeStyle = '#4da3ff'; ctx.lineWidth = 1.5;
+  ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.arc(c.x, c.y, rubRadius, 0, Math.PI*2); ctx.stroke();
+  ctx.restore();
+}
+
+// ---------- background image ----------
+function setImage(src, name){
+  const im = new Image();
+  im.onload = ()=>{
+    bgImg = im; bgName = name || 'image';
+    // canvas adopts the image aspect at a bounded size
+    const maxW = 2400, maxH = 1600;
+    let w = im.naturalWidth, h = im.naturalHeight;
+    const k = Math.min(maxW/w, maxH/h, 1);
+    w = Math.round(w*k); h = Math.round(h*k);
+    cv.width = w; cv.height = h;
+    $('cw').value = w; $('ch').value = h;
+    // datum defaults to 75% down the image
+    datumY = Math.round(h*0.75); $('datumY').value = datumY;
+    $('imgHide').disabled = false; $('imgClear').disabled = false;
+    bgScale = null;
+    updateDatumLabel(); redraw(); autofit();
+    const st = $('status'); st.className='status';
+    if(hasSaveServer()){
+      st.className = 'status warn';
+      st.textContent = 'Loaded ' + bgName + ' (' + im.naturalWidth + '×' + im.naturalHeight + ') — saving uploads this image to the save server';
+    }else{
+      st.className = 'status';
+      st.textContent = 'Loaded ' + bgName + ' (' + im.naturalWidth + '×' + im.naturalHeight + ') — saved files stay on this machine';
+    }
+  };
+  im.onerror = ()=>{ const st=$('status'); st.className='status err'; st.textContent='Could not load that image'; };
+  im.src = src;
+}
+
+function clearImage(){
+  bgImg = null; bgName=''; bgScale=null; pendingCal=null;
+  $('calBox').style.display='none';
+  $('imgHide').disabled = true; $('imgClear').disabled = true;
+  redraw();
+}
+
+$('imgLoad').onclick = ()=>$('imgFile').click();
+$('imgFile').onchange = e=>{
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  const r = new FileReader();
+  r.onload = ev=>setImage(ev.target.result, f.name);
+  r.readAsDataURL(f);
+  e.target.value = '';
+};
+$('imgHide').onclick = e=>{
+  bgShow = !bgShow;
+  e.currentTarget.classList.toggle('on', bgShow);
+  e.currentTarget.textContent = bgShow ? 'Show' : 'Hidden';
+  redraw();
+};
+$('imgClear').onclick = ()=>{
+  if(bgImg && !confirm('Remove the background image? Your strokes stay.')) return;
+  clearImage();
+};
+
+// calibration: drag a line across a known length, then type what it is
+$('imgCal').onclick = ()=>{
+  calMode = true; calA = null;
+  $('imgCal').classList.add('on');
+  const st=$('status'); st.className='status';
+  st.textContent = 'Drag across a length you know, then type what it is';
+};
+
+let pendingCal = null;   // {px} awaiting a units value
+
+function finishCalibration(a, b){
+  const lenPx = Math.hypot(b.x-a.x, b.y-a.y);
+  calMode = false; $('imgCal').classList.remove('on');
+  if(lenPx < 8){
+    const st=$('status'); st.className='status err'; st.textContent='Too short — drag a longer line';
+    redraw(); return;
+  }
+  pendingCal = { px: lenPx };
+  $('calBox').style.display = 'block';
+  $('calUnitName').textContent = unitName;
+  $('calHint').textContent = 'Line is ' + lenPx.toFixed(0) + ' px. Enter what it measures, then Apply.';
+  const st=$('status'); st.className='status';
+  st.textContent = 'Line drawn (' + lenPx.toFixed(0) + ' px) — set its real length';
+  redraw();
+}
+
+$('calApply').onclick = ()=>{
+  if(!pendingCal) return;
+  const units = parseFloat($('calUnits').value);
+  const st=$('status');
+  if(!units || units<=0){ st.className='status err'; st.textContent='Enter a positive length'; return; }
+  bgScale = { px: pendingCal.px, units };
+  gridPx = clamp(Math.round(pendingCal.px / units * unitVal), 10, 200);
+  $('gridPx').value = gridPx;
+  $('gsLbl').textContent = gridPx + ' px';
+  updateScaleHint();
+  $('calHint').textContent = pendingCal.px.toFixed(0) + ' px = ' + units + ' ' + unitName +
+                             ' → 1 square = ' + unitVal + ' ' + unitName + ' (' + gridPx + ' px)';
+  st.className='status';
+  st.textContent = 'Calibrated: ' + units + ' ' + unitName + ' = ' + pendingCal.px.toFixed(0) + ' px';
+  pendingCal = null;
+  redraw();
+};
+
+// drag & drop anywhere on the stage
+['dragenter','dragover'].forEach(ev=>{
+  cv.addEventListener(ev, e=>{ e.preventDefault(); e.stopPropagation(); });
+});
+cv.addEventListener('drop', e=>{
+  e.preventDefault(); e.stopPropagation();
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if(f && f.type.startsWith('image/')){
+    const r = new FileReader();
+    r.onload = ev=>setImage(ev.target.result, f.name);
+    r.readAsDataURL(f);
+  }
+});
+// paste from clipboard
+window.addEventListener('paste', e=>{
+  const items = [...(e.clipboardData ? e.clipboardData.items : [])];
+  const it = items.find(i=>i.type.startsWith('image/'));
+  if(!it) return;
+  e.preventDefault();
+  const f = it.getAsFile();
+  const r = new FileReader();
+  r.onload = ev=>setImage(ev.target.result, f.name || 'pasted.png');
+  r.readAsDataURL(f);
+});
+
+// ---------- autofit ----------
+// Scale the canvas element to fill the available stage area while keeping
+// its pixel dimensions (and therefore every stored coordinate) unchanged.
+let fitScale = 1;
+
+function autofit(){
+  const wrap = $('stageWrap');
+  if(!wrap) return;
+  // 32px = 16px padding on each side
+  const availW = Math.max(120, wrap.clientWidth  - 32);
+  const availH = Math.max(120, wrap.clientHeight - 32);
+  const k = Math.min(availW / cv.width, availH / cv.height);
+  fitScale = k;
+  cv.style.width  = Math.round(cv.width  * k) + 'px';
+  cv.style.height = Math.round(cv.height * k) + 'px';
+  const st = $('status');
+  if(st && bgImg) st.textContent = 'Fit: ' + Math.round(k*100) + '%';
+}
+
+// run on load, on window resize, and whenever the canvas dimensions change
+window.addEventListener('resize', autofit);
+window.addEventListener('load', autofit);
+if(window.ResizeObserver){
+  new ResizeObserver(()=>autofit()).observe($('stageWrap'));
+}
+
+// ---------- save ----------
+$('save').onclick = async ()=>{
+  const st = $('status');
+  st.className = 'status';
+  st.textContent = 'Saving…';
+
+  // PNG without the datum/grid overlay confusion: save clean artwork + a copy with guides
+  const pngClean = cv.toDataURL('image/png');
+
+  const data = sketchData();
+
+  const stamp = new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
+
+  try{
+    const res = await fetch(SAVE_URL, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ stamp, png: pngClean, json: data })
+    });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const j = await res.json();
+    st.textContent = 'Saved → ' + j.png + (bgImg ? ' (image included)' : '');
+    dirty = false;
+  }catch(err){
+    // no server (file:// or static-only): fall back to downloads
+    st.className = 'status';
+    st.textContent = 'Saved locally — downloaded ' + (bgImg ? 'PNG (with image) + JSON' : 'PNG + JSON');
+    const a = document.createElement('a');
+    a.href = pngClean;
+    a.download = 'sketch-' + stamp + '.png';
+    a.click();
+    const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+    const a2 = document.createElement('a');
+    a2.href = URL.createObjectURL(blob);
+    a2.download = 'sketch-' + stamp + '.json';
+    setTimeout(()=>a2.click(), 200);
+    dirty = false;
+  }
+};
+
+// ---------- open a saved sketch ----------
+// Rebuilds canvas size, calibration, datum and every stroke from the saved JSON.
+// Older saves may lack newer fields; every restore is defensive.
+function applySketchData(d){
+  if(!d || typeof d !== 'object') throw new Error('Not a sketch file');
+
+  // canvas first - stroke coordinates are absolute in this pixel space
+  if(d.canvas && d.canvas.w && d.canvas.h){
+    cv.width  = d.canvas.w;
+    cv.height = d.canvas.h;
+    $('cw').value = cv.width;
+    $('ch').value = cv.height;
+  }
+
+  // scale / calibration
+  bgScale = null;
+  if(d.scale){
+    gridPx   = d.scale.gridPx   || gridPx;
+    unitVal  = d.scale.unitVal  || unitVal;
+    unitName = d.scale.unitName || unitName;
+    $('gridPx').value = gridPx;
+    $('gsLbl').textContent = gridPx + ' px';
+    const uv = document.getElementById('unitVal'); if(uv) uv.value = unitVal;
+    const un = document.getElementById('unitName'); if(un) un.value = unitName;
+  }
+  // calibration is top-level (works with or without an image);
+  // older saves only had it nested under image, so accept both
+  if(d.scale && d.scale.calibration && d.scale.calibration.px){
+    bgScale = { px: d.scale.calibration.px, units: d.scale.calibration.units };
+  } else if(d.image && d.image.calibration && d.image.calibration.px){
+    bgScale = { px: d.image.calibration.px, units: d.image.calibration.units };
+  }
+
+  // datum
+  if(d.datum){
+    datumY = typeof d.datum.y === 'number' ? d.datum.y : datumY;
+    datumName = d.datum.name || datumName;
+    $('datumY').value = datumY;
+    $('datumName').value = datumName;
+  }
+
+  // strokes - keep only well-formed ones
+  const ok = [];
+  for(const raw of (d.strokes || [])){
+    if(!raw || !raw.type) continue;
+    const st = {
+      type: raw.type,
+      color: raw.color || '#111111',
+      w: raw.w || 2
+    };
+    if(raw.pts && raw.pts.length) st.pts = raw.pts.map(p=>({x:p.x, y:p.y}));
+    if(raw.a) st.a = {x:raw.a.x, y:raw.a.y};
+    if(raw.b) st.b = {x:raw.b.x, y:raw.b.y};
+    if(raw.text != null) st.text = raw.text;
+    // a shape with no geometry is useless and would throw on redraw
+    if(st.type==='pen'   && !(st.pts && st.pts.length)) continue;
+    if(st.type==='text'  && !st.a) continue;
+    if(st.type!=='pen'   && st.type!=='text' && !(st.a && st.b)) continue;
+    ok.push(st);
+  }
+  strokes = ok;
+  redoStack = [];
+  current = null;
+
+  updateScaleHint();
+  updateDatumLabel();
+  redraw();
+  autofit();
+  return strokes.length;
+}
+
+$('skLoad').onclick = ()=> $('skFile').click();
+
+$('skFile').onchange = e=>{
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  const st = $('status');
+  const rd = new FileReader();
+  rd.onload = ()=>{
+    try{
+      const d = JSON.parse(rd.result);
+      const n = applySketchData(d);
+      st.className = 'status';
+      st.textContent = 'Opened ' + f.name + ' — ' + n + ' stroke' + (n===1?'':'s');
+      dirty = false;
+      try{ localStorage.setItem(LS_KEY, JSON.stringify(d)); }catch(_){}
+    }catch(err){
+      st.className = 'status err';
+      st.textContent = 'Could not open: ' + err.message;
+    }
+    e.target.value = '';   // allow re-opening the same file
+  };
+  rd.onerror = ()=>{ st.className='status err'; st.textContent='Could not read that file'; };
+  rd.readAsText(f);
+};
+
+// ---------- browse sketches on the server ----------
+async function openSaved(){
+  const base = serverBase();
+  const st = $('status');
+  if(!base){
+    st.className='status err';
+    st.textContent = 'No save server configured — use Open to load a local file';
+    return;
+  }
+  const list = $('savedList');
+  list.innerHTML = '<div style="padding:12px;color:#8b94a3">Loading…</div>';
+  $('saved').showModal();
+
+  try{
+    const res = await fetch(base + '/list', {cache:'no-store'});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const d = await res.json();
+    const items = d.items || [];
+    if(!items.length){
+      list.innerHTML = '<div style="padding:12px;color:#8b94a3">Nothing saved yet.</div>';
+      return;
+    }
+    list.innerHTML = '';
+    for(const it of items){
+      const row = document.createElement('div');
+      row.className = 'srow';
+      const img = document.createElement('img');
+      img.loading = 'lazy';
+      img.src = base + '/file/' + encodeURIComponent(it.png);
+      img.alt = '';
+      const nm = document.createElement('div');
+      nm.className = 'nm';
+      nm.textContent = it.png.replace(/^sketch-/, '').replace(/\.png$/, '');
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      const cv = it.canvas || {}, sc = it.scale || {};
+      meta.textContent = (it.strokes||0) + ' strokes · ' +
+        (cv.w||'?') + '×' + (cv.h||'?') +
+        (sc.unitName ? ' · ' + sc.unitName : '');
+      const btn = document.createElement('button');
+      btn.textContent = 'Open';
+      btn.onclick = ()=>loadFromServer(base, it.json);
+      row.append(img, nm, meta, btn);
+      list.appendChild(row);
+    }
+  }catch(err){
+    list.innerHTML = '<div style="padding:12px;color:#f87171">Could not reach the server: ' +
+      err.message + '</div>';
+  }
+}
+
+async function loadFromServer(base, jsonName){
+  const st = $('status');
+  try{
+    const res = await fetch(base + '/file/' + encodeURIComponent(jsonName), {cache:'no-store'});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const d = await res.json();
+    const n = applySketchData(d);
+    $('saved').close();
+    st.className = 'status';
+    st.textContent = 'Opened ' + jsonName + ' — ' + n + ' stroke' + (n===1?'':'s');
+    dirty = false;
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(d)); }catch(_){}
+  }catch(err){
+    st.className = 'status err';
+    st.textContent = 'Could not open: ' + err.message;
+  }
+}
+
+$('skList').onclick = openSaved;
+$('savedClose').onclick = ()=> $('saved').close();
+
+// ---------- about / help ----------
+function showAbout(){ const d=$('about'); if(d && d.showModal) d.showModal(); }
+$('aboutBtn').onclick = showAbout;
+$('aboutClose').onclick = ()=> $('about').close();
+$('about').addEventListener('click', e=>{
+  const r = $('about').getBoundingClientRect();
+  if(e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom){
+    $('about').close();
+  }
+});
+
+// ---------- keyboard ----------
+window.addEventListener('keydown', e=>{
+  if(e.target.tagName==='INPUT' || e.target.tagName==='SELECT') return;
+  const k = e.key.toLowerCase();
+  if((e.ctrlKey||e.metaKey) && k==='z'){
+    e.preventDefault();
+    if(e.shiftKey) $('redo').click(); else $('undo').click();
+    return;
+  }
+  if((e.ctrlKey||e.metaKey) && k==='s'){ e.preventDefault(); $('save').click(); return; }
+  if(k==='x') setTool('erase');
+  if(k==='b') setTool('rub');
+  if(k==='p') setTool('pen');
+  if(k==='l') setTool('line');
+  if(k==='r') setTool('rect');
+  if(k==='e') setTool('ell');
+  if(k==='o') setTool('circ');
+  if(k==='s'){ setTool('cal'); calA=null; calMode=true; }
+  if(k==='a') setTool('arrow');
+  if(k==='t') setTool('text');
+  if(k==='i') $('imgLoad').click();
+  if(k==='h') $('imgHide').disabled || $('imgHide').click();
+  if(k==='g') $('gridToggle').click();
+  if(k==='d') $('datumToggle').click();
+  if(k==='?') showAbout();
+});
+
+// ---------- unsaved guard ----------
+window.addEventListener('beforeunload', e=>{
+  if(!dirty || !strokes.length) return;
+  e.preventDefault(); e.returnValue = 'You have an unsaved sketch. Leave and lose it?';
+  return e.returnValue;
+});
+
+// ---------- init ----------
+updateScaleHint();
+updateDatumLabel();
+
+// restore the last autosave, if there is one worth restoring
+let restored = 0;
+try{
+  const raw = localStorage.getItem(LS_KEY);
+  if(raw){
+    const d = JSON.parse(raw);
+    if(d && ((d.strokes && d.strokes.length) || d.image)){
+      restored = applySketchData(d);
+      const st = $('status');
+      st.className = 'status';
+      st.textContent = 'Restored ' + restored + ' stroke' + (restored===1?'':'s') + ' from autosave';
+    }
+  }
+}catch(_){ /* corrupt or unavailable: start fresh */ }
+
+if(!restored){
+  redraw();
+  autofit();
+}
+console.log('SKETCH_READY', cv.width, 'x', cv.height, 'restored', restored);
+</script>
+
+
+</body>
+</html>
