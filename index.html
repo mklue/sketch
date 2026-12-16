@@ -323,7 +323,7 @@ const _saveParam = (new URLSearchParams(location.search).get('save') || '').trim
 const SAVE_URL = _saveParam
   || ((location.hostname === 'localhost' || location.hostname === '127.0.0.1')
         ? 'http://127.0.0.1:8791/save'
-        : null);
+        : 'http://192.168.1.22:8791/save');
 
 // Keep the footer honest about where a save will actually go.
 function updateSaveMode(){

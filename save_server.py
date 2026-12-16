@@ -17,7 +17,11 @@ import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PORT = 8791
+PORT = int(os.environ.get("SKETCH_PORT", "8791"))
+# Bind host: default LOOPBACK. Behind the nginx proxy this is the only path in, and
+# forgetting SKETCH_BIND then gives a closed port rather than an open one — a failure
+# that is annoying instead of dangerous. Set SKETCH_BIND=0.0.0.0 only to serve LAN-wide.
+HOST = os.environ.get("SKETCH_BIND", "127.0.0.1")
 BASE = os.path.dirname(os.path.abspath(__file__))
 INBOX = os.path.join(BASE, "inbox")
 INDEX = os.path.join(INBOX, "index.jsonl")
@@ -195,6 +199,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     os.makedirs(INBOX, exist_ok=True)
-    srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
-    sys.stderr.write("sketch save server on 0.0.0.0:%d -> %s\n" % (PORT, INBOX))
+    srv = ThreadingHTTPServer((HOST, PORT), Handler)
+    sys.stderr.write("sketch save server on %s:%d -> %s\n" % (HOST, PORT, INBOX))
     srv.serve_forever()

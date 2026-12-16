@@ -84,15 +84,40 @@ grid, `D` toggles the datum line.
 **By default nothing leaves the machine.** Save produces a PNG and a JSON file by
 download. A server is used only when you explicitly point the page at one.
 
-There are two ways to give it a save endpoint:
+**Pick your endpoint before you deploy. This is the decision that determines your risk.**
 
-| Method | Who it suits |
-|---|---|
-| `?save=` query parameter | Any static host, no code changes |
-| Run on `localhost` | Where `save_server.py` listens (default `:8791` — verify) |
+> **Recommended: same-origin `?save=/save` behind a reverse proxy.**
+> The save server stays on loopback, TLS and auth live in nginx, the page never crosses
+> origins, and the hard-coded LAN address below never comes into play. Everything else in
+> this README is either that setup, or a shortcut for a single trusted machine.
 
-The hard-coded LAN address has been removed on purpose: a downloaded copy must never
-POST to somebody else's machine.
+| Situation | Use this | Port exposure | Verdict |
+|---|---|---|---|
+| Just you, on this machine | serve from `localhost` | loopback | fine |
+| You, plus a few devices on **your** LAN | `?save=http://host:port/save` + `SKETCH_BIND=0.0.0.0` | LAN-wide | acceptable if you trust the network |
+| Anyone else, or a network you share | **proxy** + `?save=/save` | loopback | **recommended** |
+| Public internet, today | — | — | **do not**; no auth, no TLS, open write |
+
+If you cannot say which row you are in, take the proxy. It is the only option where the
+dangerous thing — a write endpoint reachable by someone else — is structurally impossible
+rather than merely configured away.
+
+**How the page chooses**, in `index.html`:
+
+```js
+const SAVE_URL = _saveParam                                  // ?save= wins if present
+  || ((location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+        ? 'http://127.0.0.1:8791/save'                       // same machine
+        : 'http://192.168.1.22:8791/save');                  // LAN fallback — SEE RISKS
+```
+
+That third line is a **deliberate convenience for one specific LAN**. If you serve the page
+anywhere else, change it or override with `?save=`. Left as-is on a public host, opening the
+page downloads instead of uploading (the URL simply fails to resolve), so the failure is a
+lost upload, not a leak — but it is still a broken deployment.
+
+> **Read "Risks of the default configuration" below before deploying on a network you do
+> not control.**
 
 ### Installing the server (agent instructions)
 
@@ -104,13 +129,74 @@ install. Python 3.7 or newer.
 #    save_server.py   (from this repo)
 #    index.html       (served by any web server)
 
-# 2. Start the save server
+# 2. Start the save server. The bind host is a LITERAL-LOOPBACK DEFAULT, so a plain
+#    start is NOT reachable from the LAN. Choose your binding explicitly:
 cd /path/to/sketch
+
+#    (a) loopback only — correct behind a reverse proxy:
 setsid nohup python3 save_server.py >>/tmp/sketch-save.log 2>&1 </dev/null &
 
-# 3. Verify it is alive
+#    (b) LAN-reachable — required if the browser connects straight to the port:
+SKETCH_BIND=0.0.0.0 setsid nohup python3 save_server.py >>/tmp/sketch-save.log 2>&1 </dev/null &
+
+# 3. Verify it is alive AND check what it actually bound
 curl -s http://127.0.0.1:8791/health
 # -> {"ok": true, "port": 8791, "inbox": "/path/to/sketch/inbox"}
+ss -ltn | grep ':8791 '        # 127.0.0.1:8791 vs 0.0.0.0:8791 — these are not the same thing
+```
+
+The startup line prints the address it **actually bound**, not the one it was configured
+with, so the log is evidence rather than intent:
+
+```
+sketch save server on 127.0.0.1:8791 -> /path/to/sketch/inbox
+```
+
+### Environment
+
+| Variable | Default | Effect |
+|---|---|---|
+| `SKETCH_BIND` | `127.0.0.1` | Bind address. `0.0.0.0` exposes the port to the network. |
+| `SKETCH_PORT` | `8791` | Listen port. Must match the `?save=` URL exactly. |
+
+**The default is loopback on purpose.** Forgetting to set `SKETCH_BIND` gives you a port
+nobody can reach — an obviously broken tool. The opposite default would give you an open
+write endpoint that looks like it works. Prefer the failure you notice.
+
+### Running it under systemd (recommended)
+
+A `setsid nohup` process survives a shell exit but **not a reboot**, and nothing restarts
+it if it dies. That is the most common cause of "uploads stopped working" — the code is
+fine and the process is simply gone.
+
+```ini
+# ~/.config/systemd/user/sketch-save.service
+[Unit]
+Description=Sketch save server
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/path/to/sketch
+# Deliberately opens the LAN, because the browser posts to this port directly.
+# Remove this line (or set 127.0.0.1) when a reverse proxy fronts the server.
+Environment=SKETCH_BIND=0.0.0.0
+# Refuse to start if the port is taken, instead of dying with errno 98 in a restart loop.
+ExecStartPre=/bin/sh -c 'ss -ltn 2>/dev/null | grep -q ":8791 " && exit 1 || true'
+ExecStart=/usr/bin/python3 /path/to/sketch/save_server.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
+```
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now sketch-save.service
+systemctl --user is-active sketch-save.service      # active
+# prove the supervision works — this is the whole point of a unit:
+kill -9 $(pgrep -f save_server.py); sleep 5; ss -ltn | grep ':8791 '
 ```
 
 Then point the page at it:
@@ -142,8 +228,10 @@ error in the UI.
 | `/file/<name>` | GET | Serve one saved PNG or JSON |
 | `/save` | POST | Receives `{stamp, png, json}`, writes two files |
 
-It listens on `0.0.0.0:8791` and sends `Access-Control-Allow-Origin: *` so the page can
-POST from a different origin.
+It listens on `SKETCH_BIND:SKETCH_PORT` — **`127.0.0.1:8791` unless you change it** — and
+sends `Access-Control-Allow-Origin: *` so the page can POST from a different origin. That
+wildcard is why the port must not be reachable by anything you do not trust; see
+"Risks of the default configuration".
 
 On `POST /save` it writes:
 
@@ -164,17 +252,25 @@ attempts are rejected with 400 or 404.
 
 ### What an agent must change to deploy
 
-1. **Port — check before anything else.** `PORT = 8791` at the top of `save_server.py`.
-   Run `ss -ltnp | grep :8791` first: if something else already holds it, the server
-   fails to start or the page posts into the void. Pick a free port, change `PORT`,
+1. **Port — check before anything else.** `SKETCH_PORT` defaults to `8791`.
+   Run `ss -ltn | grep :8791` first: if something else already holds it, the server
+   fails to start or the page posts into the void. Pick a free port, set `SKETCH_PORT`,
    and put that same number in the `?save=` URL. The two must match exactly.
-2. **Bind address** — currently `0.0.0.0`. Set `127.0.0.1` if a reverse proxy fronts it,
-   and let the proxy handle TLS.
-3. **Output location** — `inbox/` is created next to `save_server.py`. Edit `INBOX` if
-   sketches should land elsewhere.
-4. **`?save=` URL** — must match the real host, port and path, or saves silently fall
+2. **Bind address — the default is `127.0.0.1`, not `0.0.0.0`.** Decide deliberately:
+   - browser connects straight to the port → `SKETCH_BIND=0.0.0.0`, **and firewall it**
+   - a reverse proxy fronts it → leave the default and proxy `/save` to it
+   Do not assume a systemd `Environment=` line changes this if the code hard-codes a
+   literal — check the startup log, which prints what was really bound.
+3. **Decide the page's default endpoint.** `index.html` falls back to
+   `http://192.168.1.22:8791/save` off-localhost. That suits exactly one LAN. For any
+   other host, change that line or always pass `?save=`.
+4. **Output location** — `inbox/` is created next to `save_server.py`. Edit `INBOX` if
+   sketches should land elsewhere. **`inbox/` is gitignored: it is not in the repo and not
+   on GitHub. It is the only data here that cannot be regenerated — back it up before
+   re-cloning or moving the directory.**
+5. **`?save=` URL** — must match the real host, port and path, or saves silently fall
    back to downloads.
-5. **Firewall** — open the port only if the browser reaches the server directly.
+6. **Firewall** — open the port only if the browser reaches the server directly.
 6. **Served path — confirm it matches the nginx location, not the html root.**
    `ls /var/www/html/ | grep sketch` proves nothing: a `location /Kluebot/` subtree
    serves from `/var/www/html/Kluebot/...`, so a root listing misses the whole thing.
@@ -198,22 +294,39 @@ failure is easy to misread as "saves don't work".
 forward to a loopback-bound server, so the page posts same-origin and there is no
 mixed content and no CORS involved at all.
 
-1. Bind the save server to loopback and pick a free port:
+1. Bind the save server to loopback and pick a free port — **no code edit needed**:
 
-   ```python
-   PORT = 8792                      # anything not already taken
-   srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+   ```bash
+   # loopback is already the default. 8791 is fine unless something else holds it,
+   # in which case pick a free port and use the SAME number in the nginx blocks below.
+   python3 save_server.py                          # listens 127.0.0.1:8791
+   # SKETCH_PORT=8792 python3 save_server.py       # only if 8791 is taken
    ```
+
+   The examples below use **8791** throughout. If you change the port, change it in all
+   four `proxy_pass` lines too — a mismatch there returns 502 while the server is healthy
+   and the page reports a failed save.
+
+   Then set the page's endpoint to the proxy's own path, so it stays same-origin:
+
+   ```
+   https://your-host/sketch/?save=/save
+   ```
+
+   `?save=/save` is a **relative** path: the page resolves it against its own origin, so the
+   POST goes to nginx and never to a LAN address. This is the option that removes the
+   hard-coded `192.168.1.22` fallback from the picture entirely — if you want a deployment
+   that does not depend on that line at all, this is it.
 
 2. Put **all four** routes in the proxy — not just `/save`. A saved sketch that
    cannot be listed or reopened is a half-working setup:
 
    ```nginx
    # inside the ACTIVE `listen 443 ssl` server block
-   location = /save   { proxy_pass http://127.0.0.1:8792/save;   }  # exact, POST
-   location = /list   { proxy_pass http://127.0.0.1:8792/list;   }  # exact, GET
-   location = /health { proxy_pass http://127.0.0.1:8792/health; }  # liveness
-   location /file/    { proxy_pass http://127.0.0.1:8792/file/;  }  # prefix KEPT
+   location = /save   { proxy_pass http://127.0.0.1:8791/save;   }  # exact, POST
+   location = /list   { proxy_pass http://127.0.0.1:8791/list;   }  # exact, GET
+   location = /health { proxy_pass http://127.0.0.1:8791/health; }  # liveness
+   location /file/    { proxy_pass http://127.0.0.1:8791/file/;  }  # prefix KEPT
    ```
 
    **Two details here are load-bearing — do not "tidy" them.** Both were verified
@@ -263,7 +376,7 @@ mixed content and no CORS involved at all.
    ```nginx
    # WRONG - covers only /something/, /save still inherits 1m
    location /something/ { client_max_body_size 64m; ... }
-   location = /save     { proxy_pass http://127.0.0.1:8792/save; }
+   location = /save     { proxy_pass http://127.0.0.1:8791/save; }
    ```
 
    Measure before assuming — a 4 MB sketch on disk is normal:
@@ -300,20 +413,55 @@ mixed content and no CORS involved at all.
      'https://your-host/Kluebot/sketch/index.html?save=/save'   # page: 200
    curl -sk -o /dev/null -w '%{http_code}\n' \
      'https://your-host/save' -X POST -H 'Content-Type: application/json' -d '{}'  # not 404
-   curl -s  -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8792/health           # 200
+   curl -s  -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8791/health           # 200
    ```
 
 **Why not bind `0.0.0.0` behind a proxy:** the proxy would forward correctly while the
 port stayed open to the whole LAN. Bind to `127.0.0.1` so the proxy is the only way in.
 
-### Security
+### Risks of the default configuration
 
-`save_server.py` has **no authentication and no TLS**. Anyone who can reach the port can
-write files into `inbox/`. It is suitable for localhost or a trusted LAN only.
+**Read this before putting this on a network you do not fully control.** The defaults are
+chosen to make the tool *work*, not to make it *safe*, and the difference is worth stating
+plainly rather than discovering in production.
 
-Before exposing it publicly, put it behind a reverse proxy with TLS and an auth check,
-or bind it to `127.0.0.1` and proxy to it. Sketches containing a background image also
-upload that image.
+**1. The save server has no authentication and no TLS.**
+`POST /save` from anyone who can reach the port writes two files into `inbox/` and appends
+to `index.jsonl`. There is no token, no origin check at the server, and no rate limit.
+`Access-Control-Allow-Origin: *` means any web page in any tab on the network can POST to
+it. **Anyone who can reach the port can fill your disk.**
+
+**2. Binding `0.0.0.0` exposes that to every host on the LAN.** The service file ships with
+`SKETCH_BIND=0.0.0.0` because the browser posts to the port directly. On a trusted home LAN
+that is a reasonable trade; on shared, guest, hotel, or office wifi it is an open write
+endpoint. Bind loopback and proxy instead if you do not control the network.
+
+**3. The page's LAN fallback reveals a host address.** `http://192.168.1.22:8791/save` is
+baked into `index.html`. It is RFC1918, so it does nothing useful off-LAN — but it does tell
+every reader of the page which host runs the save server, and a copy opened on that LAN will
+attempt to POST. Change it, or pass `?save=`, for any deployment that is not Mark's LAN.
+
+**4. Saved sketches are unencrypted and unbacked.** `inbox/` is gitignored, so it is not in
+the repo, not on GitHub, and has no copy anywhere unless you make one. It contains **PNG
+images and stroke JSON** — including the *background image* you drew over, which means
+anything you photographed goes to disk too. Treat `inbox/` as you would any unencrypted
+document folder: it is exactly as private as the disk it sits on.
+
+**5. Data loss is silent by design.** The page reports a failed upload honestly ("Server save
+failed … downloaded a local copy as backup"), but a save the *server never received* — wrong
+port, proxy misroute, mixed content — can still end as a download you did not notice was a
+downgrade. Check `inbox/` after the first few saves of any new deployment.
+
+**6. The server is a single unprivileged process with no supervision by default.** Run it
+under systemd (above). Without a unit, a reboot, an OOM kill, or a stray `kill` silently ends
+uploads, and the page keeps working — only the save button fails.
+
+**Mitigations, in order of value:**
+- bind `127.0.0.1` and proxy with TLS + auth (correct for anything beyond a trusted LAN)
+- run under systemd so it is either up or visibly failing
+- back up `inbox/` off-machine (`rsync -a inbox/ /backup/sketch-inbox/`)
+- keep the page and server on the same origin so mixed-content blocking cannot bite
+- firewall the port to the subnet that needs it
 
 ## File format
 

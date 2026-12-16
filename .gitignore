@@ -10,3 +10,6 @@ Thumbs.db
 # python bytecode
 __pycache__/
 *.pyc
+
+# scratch/archive
+.archive/
