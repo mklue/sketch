@@ -743,8 +743,19 @@ $('redo').onclick = ()=>{
   markDirty(); redraw();
 };
 $('clear').onclick = ()=>{
-  if(strokes.length && !confirm('Clear the whole sketch?')) return;
-  strokes = []; redoStack = []; markDirty(); redraw();
+  // A clean slate means the NEXT sketch starts empty, not just "my strokes are gone".
+  // The background image is part of the sketch: leaving it behind made every new sketch
+  // inherit the previous one's photo, and the autosave then carried it across reloads.
+  // Canvas size, grid and datum are deliberately KEPT - those describe the job, not the
+  // drawing, and re-entering them every time is the more annoying mistake.
+  const hasWork = strokes.length || bgImg;
+  if(hasWork){
+    const what = bgImg ? 'the strokes and the background image' : 'the whole sketch';
+    if(!confirm('Clear ' + what + '?')) return;
+  }
+  strokes = []; redoStack = []; current = null;
+  if(bgImg) clearImage();          // reuse the one code path that knows how to drop an image
+  markDirty(); redraw();
 };
 
 $('gridToggle').onclick = e=>{
