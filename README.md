@@ -243,16 +243,22 @@ mixed content and no CORS involved at all.
    server {
        listen 443 ssl;
        server_name your-host;
-       client_max_body_size 64m;   # SERVER level — directly under server_name
+       client_max_body_size 64m;   # SERVER level — anywhere in this block,
+                                   # but NOT inside a location
        ...
    }
    ```
 
-   **Put it at server level, not inside a `location`.** `client_max_body_size` is
-   inherited: a directive inside `location /something/` covers *only that location*.
-   A new `location = /save` inherits the nginx default of **1 MB**, and returns 413 on
-   the first sketch with a photo background. This is the easy mistake to make, because
-   configs that already have per-location body limits look like they cover the site.
+   **What matters is the level, not the position.** `client_max_body_size` is inherited
+   per context: a directive inside `location /something/` covers *only that location*.
+   A server-level directive covers the whole server — and it works **anywhere inside the
+   `server` block**, above or below the `location` blocks. Position is not semantic;
+   level is.
+
+   A new `location = /save` inherits the nginx default of **1 MB** unless the server
+   itself sets a limit, and returns 413 on the first sketch with a photo background.
+   This is the easy mistake to make, because a config that already has per-location body
+   limits *looks* like it covers the site.
 
    ```nginx
    # WRONG - covers only /something/, /save still inherits 1m
