@@ -77,6 +77,17 @@ Bottom-right, the status bar reads `Saved → sketch-<stamp>.png (image included
 line is the moment the loop closes: the annotated image now exists as a file the model
 can be pointed at, and the drawing itself is the prompt.
 
+### The whole sequence, recorded
+
+`media/sketch-ai.mp4` — 83 s, 1280×720, no audio. It opens on the empty canvas and ends on
+the save confirmation: load the photo, place the tag, ask with a note, circle the claim,
+draw the arrow, save. The opening second is the canvas, not the file picker — the clip was
+cut at a keyframe to start there deliberately, because a demo whose first frame is a
+`~/Downloads` listing shows the wrong thing first.
+
+Faststart muxed (`moov` before `mdat`), so it begins playing while it downloads rather than
+waiting for all 33 MB.
+
 ## Quick start
 
 Download `index.html` and open it. That's it.
