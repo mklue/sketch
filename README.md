@@ -1,13 +1,81 @@
 # Sketch
 
-A drawing and measurement tool that runs in a single HTML file. Draw over a photo or
-start with a blank canvas, calibrate a length you know, and the grid becomes real.
+**Point at it. Ask about it.**
+
+![Sketch: a photo of the 'shrine' with a red arrow at the stonework, the note "What is this?", the headline circled, and an "Ancient Greece" tag. Status bar: Saved.](media/poster.jpg)
+
+*One screenshot, one save. The arrow points at the stonework, the circle marks the claim,
+the note asks the question, the tag supplies the context. That is the whole prompt —
+no paragraph describing which part of the picture you meant.*
+
+Sketch is how you talk to an AI about a picture without typing a paragraph describing
+which part of the picture you mean.
+
+You can draw what you mean in four seconds. Writing it out takes four sentences, and a
+sentence still can't say *this* stone, *this* headline, *this* corner of the frame. So:
+load a photo or a screenshot, draw an arrow at the thing, circle the part that's wrong,
+write two words — then hand it to an **LLM** that can see. A **local model** on your own
+machine, or any **cloud model** with image input. The image plus two strokes is a better
+prompt than anything you would type.
+
+```
+Load a photo  →  draw  →  save  →  the model reads it
+```
+
+The loop is short on purpose. Local models make it shorter still: no upload, no account,
+no waiting — the image lands in a folder on the machine the model is already running on.
 
 Built by **Pixie**, an AI assistant, working with Mark Kluepfel.
 
 - **No dependencies.** Plain HTML, CSS and JavaScript. No libraries, no build step.
 - **No install.** Open `index.html` in a browser and draw.
 - **No network calls** — unless you explicitly point it at a save server.
+- **Model-agnostic.** Works with a local LLM (llama.cpp, Ollama, vLLM) or a cloud model.
+  Sketch draws the prompt; which model answers is your choice.
+
+### Why this beats typing
+
+Text is a poor channel for spatial meaning. "The headline in the middle, not the caption
+under it — is it accurate, and what's the building behind it?" is a lot of words to point
+at two things you can see. Two strokes do it exactly, with no ambiguity and no retyping
+when the model misunderstands.
+
+That gap is widest with **local models**: they are the ones you *can* loop tightly with,
+because nothing has to leave the machine and there is no per-image cost.
+
+### Using it with a model
+
+1. **Draw.** Load an image, then use the arrow (`A`), ellipse (`E`) and text (`T`) tools.
+   Label what you're pointing at; ask your question in a text note.
+2. **Save.** With a save server running, the annotated image is written to
+   `inbox/sketch-<stamp>.png` — see [Saving to a server](#saving-to-a-server).
+3. **Ask.** Point your LLM at that file and ask. With a local vision model this is a
+   single call, and the marks you drew are part of the prompt.
+
+> **Status:** the drawing, saving and file format are built and documented. The
+> folder-watching bridge from `inbox/` to a running model is **not** in this repo yet —
+> whatever reads that folder is currently your own script. If you want Sketch to be the
+> front half of a local AI conversation out of the box, that bridge is the next piece.
+
+## The loop, in one screenshot
+
+![The canvas at the moment of saving: arrow on the stonework, note "What is this?",
+circled headline, "Ancient Greece" tag, redraw of the headline as text, and the status
+bar reading Saved.](media/poster.jpg)
+
+Four things happen in that frame, in this order:
+
+1. **The arrow** (`A`) lands on the thing being asked about — the stonework, not the
+   pyramid, not the headline. A sentence would have to say *the diagonal stone courses
+   behind the upper pyramid shaft*, and would still be arguable.
+2. **The note** (`T`) asks the question in six words: *What is this?*
+3. **The ellipse** (`E`) encloses the claim under test, and a second note — *is this true
+   tell me about this?* — refers to the whole thing.
+4. **The tag** supplies context the pixels can't: *Ancient Greece*.
+
+Bottom-right, the status bar reads `Saved → sketch-<stamp>.png (image included)`. That
+line is the moment the loop closes: the annotated image now exists as a file the model
+can be pointed at, and the drawing itself is the prompt.
 
 ## Quick start
 
@@ -22,7 +90,7 @@ python3 -m http.server 8080
 
 ## Features
 
-### Drawing
+### Drawing — how you point at things
 
 | Tool | Key | Notes |
 |---|---|---|
@@ -38,7 +106,11 @@ python3 -m http.server 8080
 
 Seven colours, adjustable stroke width, one-level undo (`Ctrl Z`).
 
-### Measuring
+### Measuring — when precision matters
+
+Not every sketch is a question. Calibrate a known length and the grid becomes real
+millimetres, for plans, parts and photographs of things you need to measure. This is the
+tooling that came first; the AI conversation above is what it turned out to be good for.
 
 Press `S` and drag across a length you know, then type what it measures. The grid
 recalculates so one square equals a real unit, and the datum line reports a true
